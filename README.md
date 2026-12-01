@@ -14,7 +14,8 @@ flowchart TD
     B --> C[180-day feature snapshots]
     C --> D[Chronological model training]
     D --> E[Baseline comparison and evaluation]
-    E --> F[Future recommendation dashboard integration]
+    E --> F[Selected-model ranking and explainability]
+    F --> H[Future recommendation dashboard integration]
     B --> G[Streamlit sales dashboard]
 ```
 
@@ -27,6 +28,12 @@ flowchart TD
 - Reports later holdout average precision, ROC-AUC, precision@10 and recall@10; also reports Brier score for logistic regression.
 - Keeps model artifacts and metrics local in `data/processed/`.
 
+## Milestone: Recommendations and explainability
+
+- Generates top 10 eligible products per household using the latest available historical day and the same feature definition as training.
+- Honors validation-based model selection: logistic regression probabilities or frequency-based ranking scores (not probabilities).
+- Exports local recommendations and global standardized logistic regression coefficients; coefficients are associations, not causal impacts.
+
 ## Run locally
 
 With the local DuckDB database already built at `data/processed/retail.duckdb`:
@@ -35,6 +42,8 @@ With the local DuckDB database already built at `data/processed/retail.duckdb`:
 python -m pip install -r requirements.txt
 python src/build_features.py
 python src/train_model.py
+python src/recommend_products.py
+python src/explain_model.py
 python -m streamlit run dashboard/app.py
 ```
 
@@ -42,8 +51,8 @@ The dashboard requires the local `retail_sales` analytical view. Model predictio
 
 ## Validation status
 
-Training and evaluation logic smoke-tested using synthetic feature frames; full execution on the local retail dataset and measured model performance are pending. Raw data, household-level features and trained artifacts are excluded from version control. No measured business uplift is claimed.
+Training, evaluation, ranking and coefficient extraction logic smoke-tested using synthetic feature frames; full execution on the local retail dataset and measured model performance are pending. Raw data, household-level features and trained artifacts are excluded from version control. No measured business uplift is claimed.
 
 ## Next steps
 
-Evaluate model results, explain feature contributions, generate fresh inference snapshots, and integrate ranked recommendations into the dashboard. Share only permitted, privacy-safe demo data.
+Evaluate measured model results, add individual prediction explanations, and integrate ranked recommendations into the dashboard. Share only permitted, privacy-safe demo data.
