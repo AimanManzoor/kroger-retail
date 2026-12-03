@@ -106,7 +106,6 @@ st.header("Predictive Retail Intelligence")
 DATA = DB_PATH.parent
 
 recommendation_path = DATA / "enriched_recommendations.parquet"
-"
 metrics_path = DATA / "model_metrics.json"
 importance_path = DATA / "feature_importance.csv"
 
