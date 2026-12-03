@@ -3,7 +3,8 @@ from pathlib import Path
 import streamlit as st
 import duckdb
 import plotly.express as px
-
+import pandas as pd
+import json
 st.set_page_config(
     page_title="Retail Intelligence Lab",
     layout="wide"
@@ -99,12 +100,158 @@ st.plotly_chart(
 )
 
 st.subheader("Machine Learning Pipelines")
+st.divider()
+st.header("Predictive Retail Intelligence")
 
+DATA = DB_PATH.parent
+
+recommendation_path = DATA / "recommendations.parquet"
+metrics_path = DATA / "model_metrics.json"
+importance_path = DATA / "feature_importance.csv"
+
+@st.cache_data(ttl=300)
+def load_recommendations(path, modified_time):
+    return pd.read_parquet(path)
+
+tab1, tab2, tab3 = st.tabs([
+    "Product Recommendations",
+    "Model Performance",
+    "Model Explainability"
+])
+
+with tab1:
+
+    st.subheader("Personalized Product Recommendations")
+
+    if recommendation_path.exists():
+
+        recommendations = load_recommendations(
+            str(recommendation_path),
+            recommendation_path.stat().st_mtime
+        )
+
+        household = st.selectbox(
+            "Select Household",
+            sorted(recommendations["household_key"].unique())
+        )
+
+        selected = recommendations[
+            recommendations["household_key"] == household
+        ].sort_values("rank")
+
+        method = selected["ranking_method"].iloc[0]
+
+        st.caption(f"Selected ranking method: {method}")
+
+        score_label = (
+            "Purchase Probability"
+            if method == "logistic_regression"
+            else "Historical Purchase Frequency"
+        )
+
+        st.plotly_chart(
+            px.bar(
+                selected,
+                x="PRODUCT_ID",
+                y="ranking_score",
+                color="ranking_score",
+                title="Top Recommended Products",
+                labels={"ranking_score": score_label}
+            ).update_xaxes(type="category"),
+            use_container_width=True
+        )
+
+        st.dataframe(
+            selected[[
+                "rank",
+                "PRODUCT_ID",
+                "purchase_frequency",
+                "recency",
+                "ranking_score"
+            ]],
+            hide_index=True,
+            use_container_width=True
+        )
+
+    else:
+        st.warning("Run src/recommend_products.py first.")
+
+with tab2:
+
+    st.subheader("Model Evaluation")
+
+    if metrics_path.exists():
+
+        metrics = json.loads(
+            metrics_path.read_text()
+        )
+
+        st.metric(
+            "Selected Model",
+            metrics["selected_model"]
+        )
+
+        evaluation = pd.DataFrame(
+            metrics["test"]
+        ).T.reset_index()
+
+        evaluation = evaluation.rename(
+            columns={"index": "Model"}
+        )
+
+        st.dataframe(
+            evaluation,
+            hide_index=True,
+            use_container_width=True
+        )
+
+        st.plotly_chart(
+            px.bar(
+                evaluation,
+                x="Model",
+                y="average_precision",
+                color="Model",
+                title="Holdout Average Precision Comparison"
+            ),
+            use_container_width=True
+        )
+
+    else:
+        st.warning("Run src/train_model.py first.")
+
+with tab3:
+
+    st.subheader("Global Model Explainability")
+
+    if importance_path.exists():
+
+        importance = pd.read_csv(importance_path)
+
+        st.plotly_chart(
+            px.bar(
+                importance,
+                x="coefficient",
+                y="feature",
+                orientation="h",
+                color="coefficient",
+                title="Logistic Regression Feature Contributions",
+                color_continuous_scale="RdBu"
+            ),
+            use_container_width=True
+        )
+
+        st.caption(
+            "Coefficients explain global associations "
+            "with repeat-purchase likelihood, not causal effects. "
+            "They describe the logistic regression candidate."
+        )
+
+    else:
+        st.warning("Run src/explain_model.py first.")
 st.info("""
 Coming next:
 - Purchase probability predictions
-- Personalized product recommendations
-- Customer segmentation
+- Personalized product recommendations- Customer segmentation
 - Demand forecasting
 - Explainable AI
 """)
