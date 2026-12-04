@@ -255,3 +255,105 @@ Coming next:
 - Demand forecasting
 - Explainable AI
 """)
+
+# Governance reports are generated offline by the benchmarking and quality-gate scripts.
+st.divider()
+st.header("Model Governance and Benchmarking")
+st.caption("Validation-set comparisons for the same retail prediction task.")
+
+benchmark_path = DATA / "model_benchmark.csv"
+decision_path = DATA / "model_decision.json"
+
+if benchmark_path.is_file():
+    try:
+        benchmark = pd.read_csv(benchmark_path)
+        required_columns = {
+            "model", "average_precision", "precision_at_10",
+            "training_seconds", "inference_seconds",
+        }
+        if benchmark.empty or not required_columns.issubset(benchmark.columns):
+            st.warning("Benchmark report is incomplete. Rerun src/benchmark_models.py.")
+        else:
+            st.dataframe(benchmark, hide_index=True, use_container_width=True)
+
+            chart_metric = st.selectbox(
+                "Compare models by",
+                ["average_precision", "precision_at_10",
+                 "training_seconds", "inference_seconds"],
+                format_func=lambda value: {
+                    "average_precision": "Average precision",
+                    "precision_at_10": "Precision@10",
+                    "training_seconds": "Training time (seconds)",
+                    "inference_seconds": "Batch inference time (seconds)",
+                }[value],
+                key="governance_metric",
+            )
+
+            chart_data = benchmark.dropna(subset=[chart_metric])
+            st.plotly_chart(
+                px.bar(
+                    chart_data, x="model", y=chart_metric, color="model",
+                    title="Validation Benchmark Comparison",
+                ),
+                use_container_width=True,
+            )
+            st.caption(
+                "Higher precision is better; lower runtime is better. "
+                "Missing timings are unmeasured, not zero. Runtime depends on "
+                "the validation batch size and hardware."
+            )
+    except (OSError, ValueError, KeyError) as exc:
+        st.warning(f"Unable to read benchmark report: {exc}")
+else:
+    st.info("Run python src/benchmark_models.py to generate the benchmark report.")
+
+if not decision_path.is_file():
+    st.info("Run python src/model_quality_gate.py to generate the decision report.")
+elif not benchmark_path.is_file() or (
+    decision_path.stat().st_mtime_ns < benchmark_path.stat().st_mtime_ns
+):
+    st.warning("The decision report may be stale. Regenerate it before reviewing.")
+else:
+    try:
+        decision = json.loads(decision_path.read_text(encoding="utf-8"))
+        st.subheader("Challenger Evaluation")
+        champion_col, challenger_col = st.columns(2)
+        champion_col.metric("Benchmark Champion", decision["champion"])
+        challenger_col.metric("Challenger", decision["challenger"])
+
+        ap_col, precision_col = st.columns(2)
+        ap_col.metric(
+            "Average precision change",
+            f"{100 * decision['average_precision_improvement']:+.2f} pp",
+        )
+        precision_col.metric(
+            "Precision@10 change",
+            f"{100 * decision['precision_at_10_improvement']:+.2f} pp",
+        )
+
+        check_labels = {
+            "average_precision_improvement": "Minimum average precision improvement",
+            "recommendation_quality": "No regression in precision@10",
+            "inference_budget": "Batch inference budget",
+        }
+        for name, passed in decision["quality_checks"].items():
+            label = check_labels.get(name, name)
+            if passed is True:
+                st.success(f"PASS: {label}")
+            else:
+                st.error(f"FAIL: {label}")
+
+        if (
+            decision["decision"] == "ELIGIBLE_FOR_REVIEW"
+            and decision["quality_checks"]
+            and all(value is True for value in decision["quality_checks"].values())
+        ):
+            st.success("Eligible for further review — not automatically deployed.")
+        else:
+            st.warning("Retain the existing approach pending review.")
+        st.caption(
+            "A validation gate does not authorize deployment. "
+            "Fresh holdout evaluation and human approval are still required."
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        st.warning(f"Unable to read decision report: {exc}")
