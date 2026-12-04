@@ -18,9 +18,50 @@ DB_PATH = (
     / "data/processed/retail.duckdb"
 )
 
+DEMO_MODE = not DB_PATH.is_file()
+
+if DEMO_MODE:
+    st.warning(
+        "Public demo: all sales and household records shown here are synthetic. "
+        "They are not actual Kroger or Dunnhumby results."
+    )
+
+
 @st.cache_data(ttl=300)
-def query(sql, params=None):
-    with duckdb.connect(str(DB_PATH), read_only=True) as con:
+def query(sql, params=None, demo_mode=DEMO_MODE):
+    if not demo_mode:
+        with duckdb.connect(str(DB_PATH), read_only=True) as con:
+            return con.execute(sql, params or []).df()
+
+    # Generate deterministic, fictional retail records; no downloads or credentials.
+    with duckdb.connect(":memory:") as con:
+        con.execute("""
+            CREATE TABLE retail_sales AS
+            WITH items AS (
+                SELECT i, i // 3 AS basket_id,
+                       (i * 17 + (i // 3) * 13) % 100 + 1 AS product_id
+                FROM range(10000) AS t(i)
+            )
+            SELECT
+                (basket_id * 7 + basket_id // 250) % 250 + 1 AS household_key,
+                basket_id AS BASKET_ID,
+                product_id AS PRODUCT_ID,
+                basket_id % 52 + 1 AS WEEK_NO,
+                CASE product_id % 4
+                    WHEN 0 THEN 'GROCERY'
+                    WHEN 1 THEN 'DAIRY'
+                    WHEN 2 THEN 'PRODUCE'
+                    ELSE 'BAKERY'
+                END AS DEPARTMENT,
+                CASE product_id % 4
+                    WHEN 0 THEN 'CEREAL'
+                    WHEN 1 THEN 'MILK'
+                    WHEN 2 THEN 'FRUIT'
+                    ELSE 'BREAD'
+                END AS COMMODITY_DESC,
+                ROUND(3 + ((i * 11) % 25) * 0.75, 2) AS SALES_VALUE
+            FROM items
+        """)
         return con.execute(sql, params or []).df()
 
 departments = query("""
@@ -98,6 +139,37 @@ st.plotly_chart(
     ),
     use_container_width=True
 )
+
+# Keep private model artifacts out of the public demonstration entirely.
+if DEMO_MODE:
+    st.divider()
+    st.header("Demo: Product Recommendations")
+    st.caption("Frequency-based ranking of fictional purchases; not ML probabilities.")
+    households = query("SELECT DISTINCT household_key FROM retail_sales ORDER BY household_key")
+    household = st.selectbox("Select a synthetic household", households["household_key"].tolist())
+    ranked = query("""
+        SELECT PRODUCT_ID AS PRODUCT_ID, COMMODITY_DESC AS COMMODITY_DESC,
+               COUNT(DISTINCT BASKET_ID) AS purchase_frequency
+        FROM retail_sales
+        WHERE household_key = ?
+        GROUP BY PRODUCT_ID, COMMODITY_DESC
+        ORDER BY purchase_frequency DESC, PRODUCT_ID
+        LIMIT 10
+    """, [int(household)])
+    st.dataframe(ranked, hide_index=True, use_container_width=True)
+    st.plotly_chart(
+        px.bar(
+            ranked, x="PRODUCT_ID", y="purchase_frequency",
+            color="COMMODITY_DESC", title="Synthetic Repeat-Purchase Ranking",
+        ).update_xaxes(type="category"),
+        use_container_width=True,
+    )
+    st.info(
+        "Trained-model evaluation, explainability and governance reports require "
+        "the local dataset and ML artifacts. No real model metrics are presented "
+        "in this public demo."
+    )
+    st.stop()
 
 st.subheader("Machine Learning Pipelines")
 st.divider()
