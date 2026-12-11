@@ -1,10 +1,15 @@
 from pathlib import Path
+import sys
 
 import streamlit as st
 import duckdb
 import plotly.express as px
 import pandas as pd
 import json
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from dashboard.rea_schema import REA_VERSION, SCENARIOS, SNAPSHOT, validate_snapshot, widget_checks
 from dashboard.release_review import LINEAGE_FILE, inspect_lineage, run_review
@@ -17,10 +22,7 @@ st.set_page_config(
 st.title("Retail Intelligence Lab")
 st.caption("Retail Analytics | Machine Learning | Decision Intelligence")
 
-DB_PATH = (
-    Path(__file__).resolve().parents[1]
-    / "data/processed/retail.duckdb"
-)
+DB_PATH = ROOT / "data" / "processed" / "retail.duckdb"
 
 DEMO_MODE = not DB_PATH.is_file()
 
