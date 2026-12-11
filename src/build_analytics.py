@@ -1,33 +1,20 @@
+from pathlib import Path
+
 import duckdb
 
-con = duckdb.connect("data/processed/retail.duckdb")
+ROOT = Path(__file__).resolve().parents[1]
+DB_PATH = ROOT / "data" / "processed" / "retail.duckdb"
+VIEW_SQL = ROOT / "sql" / "retail_sales.sql"
 
-con.execute("""
-CREATE OR REPLACE VIEW retail_sales AS
-SELECT
-    t.household_key,
-    t.BASKET_ID,
-    t.DAY,
-    t.WEEK_NO,
-    t.PRODUCT_ID,
-    t.STORE_ID,
-    t.QUANTITY,
-    t.SALES_VALUE,
-    t.RETAIL_DISC,
-    t.COUPON_DISC,
-    p.DEPARTMENT,
-    p.COMMODITY_DESC,
-    p.BRAND
-FROM transaction_data t
-LEFT JOIN product p
-    ON t.PRODUCT_ID = p.PRODUCT_ID
-""")
 
-print("Retail analytical view created.")
+def main():
+    if not DB_PATH.is_file():
+        raise SystemExit(f"Database not found: {DB_PATH}")
+    with duckdb.connect(str(DB_PATH)) as con:
+        con.execute(VIEW_SQL.read_text(encoding="utf-8"))
+        row_count = con.execute("SELECT COUNT(*) FROM retail_sales").fetchone()[0]
+    print(f"Retail analytical view created. Rows: {row_count:,}")
 
-print(con.execute("""
-    SELECT COUNT(*) AS records
-    FROM retail_sales
-""").df())
 
-con.close()
+if __name__ == "__main__":
+    main()

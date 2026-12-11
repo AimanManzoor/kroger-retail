@@ -1,0 +1,80 @@
+{
+  "rea_version": "6.9.0",
+  "scenarios": {
+    "baseline": {
+      "objects": {
+        "product": {
+          "sql": "CREATE TABLE product (\n    product_id INTEGER PRIMARY KEY,\n    department TEXT,\n    commodity_desc TEXT\n)",
+          "type": "table"
+        },
+        "retail_sales": {
+          "sql": "CREATE VIEW retail_sales AS\nSELECT t.household_key, t.basket_id, t.product_id, t.week_no,\n       t.sales_value AS sales_value, p.department, p.commodity_desc\nFROM transaction_data AS t\nLEFT JOIN product AS p ON t.product_id = p.product_id",
+          "type": "view"
+        },
+        "transaction_data": {
+          "sql": "CREATE TABLE transaction_data (\n    household_key INTEGER,\n    basket_id INTEGER,\n    product_id INTEGER,\n    week_no INTEGER,\n    sales_value NUMERIC\n)",
+          "type": "table"
+        }
+      },
+      "view_columns": [
+        "household_key",
+        "basket_id",
+        "product_id",
+        "week_no",
+        "sales_value",
+        "department",
+        "commodity_desc"
+      ]
+    },
+    "inner_join": {
+      "objects": {
+        "product": {
+          "sql": "CREATE TABLE product (\n    product_id INTEGER PRIMARY KEY,\n    department TEXT,\n    commodity_desc TEXT\n)",
+          "type": "table"
+        },
+        "retail_sales": {
+          "sql": "CREATE VIEW retail_sales AS\nSELECT t.household_key, t.basket_id, t.product_id, t.week_no,\n       t.sales_value AS sales_value, p.department, p.commodity_desc\nFROM transaction_data AS t\nINNER JOIN product AS p ON t.product_id = p.product_id",
+          "type": "view"
+        },
+        "transaction_data": {
+          "sql": "CREATE TABLE transaction_data (\n    household_key INTEGER,\n    basket_id INTEGER,\n    product_id INTEGER,\n    week_no INTEGER,\n    sales_value NUMERIC\n)",
+          "type": "table"
+        }
+      },
+      "view_columns": [
+        "household_key",
+        "basket_id",
+        "product_id",
+        "week_no",
+        "sales_value",
+        "department",
+        "commodity_desc"
+      ]
+    },
+    "rename_sales_value": {
+      "objects": {
+        "product": {
+          "sql": "CREATE TABLE product (\n    product_id INTEGER PRIMARY KEY,\n    department TEXT,\n    commodity_desc TEXT\n)",
+          "type": "table"
+        },
+        "retail_sales": {
+          "sql": "CREATE VIEW retail_sales AS\nSELECT t.household_key, t.basket_id, t.product_id, t.week_no,\n       t.sales_value AS revenue, p.department, p.commodity_desc\nFROM transaction_data AS t\nLEFT JOIN product AS p ON t.product_id = p.product_id",
+          "type": "view"
+        },
+        "transaction_data": {
+          "sql": "CREATE TABLE transaction_data (\n    household_key INTEGER,\n    basket_id INTEGER,\n    product_id INTEGER,\n    week_no INTEGER,\n    sales_value NUMERIC\n)",
+          "type": "table"
+        }
+      },
+      "view_columns": [
+        "household_key",
+        "basket_id",
+        "product_id",
+        "week_no",
+        "revenue",
+        "department",
+        "commodity_desc"
+      ]
+    }
+  }
+}

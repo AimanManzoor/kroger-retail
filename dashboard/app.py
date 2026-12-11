@@ -5,6 +5,10 @@ import duckdb
 import plotly.express as px
 import pandas as pd
 import json
+
+from dashboard.rea_schema import REA_VERSION, SCENARIOS, SNAPSHOT, validate_snapshot, widget_checks
+from dashboard.release_review import LINEAGE_FILE, inspect_lineage, run_review
+
 st.set_page_config(
     page_title="Retail Intelligence Lab",
     layout="wide"
@@ -139,6 +143,41 @@ st.plotly_chart(
     ),
     use_container_width=True
 )
+
+with st.expander("Retail KPI Change Impact Review"):
+    st.caption(
+        f"Synthetic SQLite fixture inspected with REA {REA_VERSION}. "
+        "Compare stored SQL, dashboard field requirements, and DuckDB revenue."
+    )
+    try:
+        schema_snapshot = validate_snapshot(json.loads(SNAPSHOT.read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError, KeyError):
+        st.warning("Schema evidence is missing or differs from the bundled fixture.")
+    else:
+        schema_scenario = st.selectbox(
+            "Schema scenario", list(SCENARIOS), format_func=SCENARIOS.get, key="rea_scenario"
+        )
+        schema_evidence = schema_snapshot["scenarios"][schema_scenario]
+        try:
+            lineage = inspect_lineage(json.loads(LINEAGE_FILE.read_text(encoding="utf-8")))
+            review = run_review(schema_scenario)
+            if review["widget_checks"] != widget_checks(schema_evidence["view_columns"]):
+                raise ValueError("SQLite and DuckDB disagree on required widget fields")
+        except (OSError, ValueError, TypeError, KeyError, duckdb.Error):
+            st.warning("Change review could not verify its evidence. Recheck the fixture and lineage.")
+        else:
+            if review["review_required"]:
+                st.warning("Review required before release.")
+            else:
+                st.success("Synthetic widget and revenue checks pass.")
+            actual = review["actual_revenue"]
+            st.metric("Synthetic revenue", f"${actual:,.2f}" if actual is not None else "Unavailable")
+            st.caption(f"Expected revenue: ${review['expected_revenue']:,.2f}. Metric check: {review['metric_status']}.")
+            st.dataframe(review["widget_checks"], hide_index=True)
+            st.markdown("**Graphify lineage for the shared view**")
+            st.dataframe(lineage, hide_index=True)
+        st.caption("Stored view SQL recovered by REA. View output columns checked by SQLite.")
+        st.code(schema_evidence["objects"]["retail_sales"]["sql"], language="sql")
 
 # Keep private model artifacts out of the public demonstration entirely.
 if DEMO_MODE:

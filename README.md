@@ -10,6 +10,58 @@ Independent retail analytics and machine learning project using Dunnhumby — Th
 
 **Public demo:** all records are synthetic, generated in memory without access to the original retail database. Rankings are illustrative frequency scores, not trained-model probabilities or measured business outcomes. The full local application additionally supports model evaluation, explainability and governance using locally generated artifacts.
 
+## Retail KPI Change Impact Review
+
+Expand **Retail KPI Change Impact Review** in Streamlit and choose a scenario.
+
+| Scenario | Widget checks | Synthetic revenue |
+| --- | --- | --- |
+| Current SQL | All five pass | $40 |
+| Rename `sales_value` to `revenue` | Three widgets need review | Unavailable |
+| Replace `LEFT JOIN` with `INNER JOIN` | All five pass | $35, below the expected $40 |
+
+The join change drops the $5 sale with no matching catalog row. This is a
+metric regression that a field check alone would miss. Both proposed changes
+are evaluated in memory against a four-row synthetic dataset.
+
+REA recovers stored declarations from three empty, synthetic SQLite fixtures.
+SQLite checks their output fields. Graphify records table dependencies and
+source lines for the shared DuckDB view in `sql/retail_sales.sql`. The app
+validates the saved graph against the SQL fingerprint and checks the observed
+DuckDB fields against the widget requirements.
+
+Run the bundled evidence check and launch the dashboard from the repository root:
+
+```bash
+python -m dashboard.rea_schema verify
+python -m dashboard.release_review
+python -m streamlit run dashboard/app.py --server.address 127.0.0.1
+```
+
+To reproduce the capture, use Node.js with native SQLite limits support
+(verified here with Node.js 24.22.3) and npm. The command runs the pinned
+`rea-agents@6.9.0` CLI over temporary SQLite databases and projects the
+inspection into JSON containing SQL and column names.
+
+```bash
+mkdir -p data/processed
+python -m dashboard.rea_schema capture --output data/processed/rea-schema-recheck.json
+diff -u examples/rea/retail_schema.json data/processed/rea-schema-recheck.json
+```
+
+To regenerate the Graphify evidence locally:
+
+```bash
+python -m pip install graphifyy==0.9.109 tree-sitter-sql==0.3.13
+python -m dashboard.release_review --capture-lineage
+```
+
+The hosted dashboard reads the checked-in synthetic evidence. [REA upstream](https://github.com/morluto/rea)
+provides SQLite inspection. [Aiman's REA fork](https://github.com/AimanManzoor/rea)
+is a place to study the implementation. [Graphify](https://github.com/Graphify-Labs/graphify)
+provides SQL dependency extraction. [BI Change Impact Lab](https://github.com/AimanManzoor/BI-change-impact-lab-)
+provides the reference pattern for verified dependency evidence.
+
 ## Business objective
 
 Rank previously purchased products by likelihood of repeat purchase within 30 days, supporting personalized recommendations and replenishment reminders. Demand forecasting and search discoverability are future extensions; genuine SEO measurement requires search and catalog data.

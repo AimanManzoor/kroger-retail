@@ -1,0 +1,17 @@
+{
+  "sql_sha256": "0a64688c62b0cb5139f22b649c3032d9fa83a5362e85098af5be2fdab5cde02f",
+  "edges": [
+    {
+      "View": "retail_sales",
+      "Reads from": "transaction_data",
+      "File": "sql/retail_sales.sql",
+      "Line": 16
+    },
+    {
+      "View": "retail_sales",
+      "Reads from": "product",
+      "File": "sql/retail_sales.sql",
+      "Line": 17
+    }
+  ]
+}
