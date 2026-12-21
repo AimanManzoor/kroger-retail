@@ -10,6 +10,20 @@ Independent retail analytics and machine learning project using Dunnhumby — Th
 
 **Public demo:** all records are synthetic, generated in memory without access to the original retail database. Rankings are illustrative frequency scores, not trained-model probabilities or measured business outcomes. The full local application additionally supports model evaluation, explainability and governance using locally generated artifacts.
 
+## What changed weekly sales?
+
+Below the weekly trend, pick two consecutive weeks and change the department.
+The waterfall splits the sales difference into a basket count effect and a
+spend per basket effect. The first equals the change in distinct basket count
+times the average of the two weekly spend-per-basket values. The second takes
+the remaining change, including cent rounding. This splits the interaction
+equally. For example, 10 baskets at $10 followed by 12 at $12 adds $22 from
+volume and $22 from spend. Department spend counts only matching items.
+Check partial weeks and missing transactions before interpreting changes.
+This breakdown cannot establish what caused a change.
+
+Run the checks with `python -m unittest discover -s tests`.
+
 ## Retail KPI Change Impact Review
 
 Expand **Retail KPI Change Impact Review** in Streamlit and choose a scenario.

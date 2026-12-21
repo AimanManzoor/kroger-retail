@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from dashboard.sales_bridge import render_bridge
 from dashboard.rea_schema import REA_VERSION, SCENARIOS, SNAPSHOT, validate_snapshot, widget_checks
 from dashboard.release_review import LINEAGE_FILE, inspect_lineage, run_review
 
@@ -107,7 +108,9 @@ c3.metric("Baskets", f"{kpis.baskets.iloc[0]:,}")
 c4.metric("Products", f"{kpis.products.iloc[0]:,}")
 
 weekly = query(f"""
-    SELECT WEEK_NO, SUM(SALES_VALUE) AS revenue
+    SELECT WEEK_NO, SUM(SALES_VALUE) AS revenue,
+           COUNT(DISTINCT BASKET_ID) AS baskets,
+           COUNT(*) FILTER (WHERE BASKET_ID IS NULL OR SALES_VALUE IS NULL) AS missing
     FROM retail_sales
     {where}
     GROUP BY WEEK_NO
@@ -123,6 +126,8 @@ st.plotly_chart(
     ),
     use_container_width=True
 )
+
+render_bridge(weekly)
 
 categories = query(f"""
     SELECT
